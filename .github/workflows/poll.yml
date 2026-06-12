@@ -1,0 +1,38 @@
+name: Mail to Calendar
+
+on:
+  schedule:
+    # 15 分ごとに実行（UTC 基準。cron の最短間隔は 5 分）
+    - cron: "*/15 * * * *"
+  workflow_dispatch: {}
+
+# 同時実行を防ぐ（前回の実行が終わるまで新しい実行を開始しない）
+concurrency:
+  group: mail-to-calendar
+  cancel-in-progress: false
+
+jobs:
+  poll:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run
+        env:
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          GOOGLE_REFRESH_TOKEN: ${{ secrets.GOOGLE_REFRESH_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          # 対象メールの件名（部分一致）。Settings > Secrets and variables > Actions > Variables で設定。
+          EMAIL_SUBJECT_QUERY: ${{ vars.EMAIL_SUBJECT_QUERY }}
+          CALENDAR_ID: ${{ vars.CALENDAR_ID || 'primary' }}
+          TIMEZONE: ${{ vars.TIMEZONE || 'Asia/Tokyo' }}
+        run: python main.py
